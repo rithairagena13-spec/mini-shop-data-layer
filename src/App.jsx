@@ -1,14 +1,15 @@
-
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
+  createProduct,
+  deleteProduct,
   fetchCategories,
   fetchProducts,
   fetchProductsByCategory,
   searchProducts,
-  createProduct,
-  deleteProduct,
 } from "./api/products";
+
 import useUrlState from "./hooks/useUrlState";
+
 import ProductCard from "./components/ProductCard";
 import LoadingSkeleton from "./components/LoadingSkeleton";
 import ErrorMessage from "./components/ErrorMessage";
@@ -21,72 +22,81 @@ import Pagination from "./components/Pagination";
 const LIMIT = 12;
 
 export default function App() {
-  const { category, page, updateUrlState } = useUrlState();
+  const {
+    category,
+    page,
+    updateUrlState,
+  } = useUrlState();
 
-  const [categories, setCategories] = useState([]);
   const [products, setProducts] = useState([]);
-  const [total, setTotal] = useState(0);
+  const [categories, setCategories] = useState([]);
+  const [search, setSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
-  const [search, setSearch] = useState("");
+  const [total, setTotal] = useState(0);
   const [selectedId, setSelectedId] = useState(null);
-  const [adding, setAdding] = useState(false);
-  const [mutationError, setMutationError] = useState("");
+  const [refreshKey, setRefreshKey] = useState(0);
 
+  const categoriesLoaded = useRef(false);
+
+  const totalPages = Math.ceil(total / LIMIT);
+
+  // Load categories and featured products in parallel.
+  // Reuse the loaded categories for later searches and filters.
   useEffect(() => {
     const controller = new AbortController();
+    const query = search.trim();
 
-    async function loadShop() {
+    async function loadProducts() {
       try {
         setLoading(true);
         setError(null);
 
+        const categoryRequest = categoriesLoaded.current
+          ? Promise.resolve(null)
+          : fetchCategories(controller.signal);
+
+        let productRequest;
+
+        if (query) {
+          productRequest = searchProducts(
+            query,
+            LIMIT,
+            0,
+            controller.signal,
+          );
+        } else if (category === "all") {
+          productRequest = fetchProducts(
+            LIMIT,
+            (page - 1) * LIMIT,
+            controller.signal,
+          );
+        } else {
+          productRequest = fetchProductsByCategory(
+            category,
+            LIMIT,
+            (page - 1) * LIMIT,
+            controller.signal,
+          );
+        }
+
         const [categoryData, productData] = await Promise.all([
-          fetchCategories(controller.signal),
-          fetchProducts(LIMIT, 0, controller.signal),
+          categoryRequest,
+          productRequest,
         ]);
 
-        setCategories(categoryData);
+        if (categoryData) {
+          setCategories(categoryData);
+          categoriesLoaded.current = true;
+        }
+
         setProducts(productData.products);
         setTotal(productData.total);
       } catch (err) {
-        if (err.name !== "CanceledError" && err.name !== "AbortError") {
-          setError(err.message || "Failed to load the shop.");
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    }
-
-    loadShop();
-
-    return () => controller.abort();
-  }, []);
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function loadFilteredProducts() {
-      try {
-        setLoading(true);
-        setError(null);
-
-        const data =
-          category === "all"
-            ? await fetchProducts(LIMIT, (page - 1) * LIMIT, controller.signal)
-            : await fetchProductsByCategory(
-                category,
-                LIMIT,
-                (page - 1) * LIMIT,
-                controller.signal,
-              );
-
-        setProducts(data.products);
-        setTotal(data.total);
-      } catch (err) {
-        if (err.name !== "CanceledError" && err.name !== "AbortError") {
+        if (
+          err.name !== "CanceledError" &&
+          err.name !== "AbortError"
+        ) {
           setError(err.message || "Failed to load products.");
         }
       } finally {
@@ -96,229 +106,177 @@ export default function App() {
       }
     }
 
-    if (category !== "all" || page !== 1) {
-      loadFilteredProducts();
-    }
-
-    return () => controller.abort();
-  }, [category, page]);
-
-  
-  useEffect(() => {
-    const controller = new AbortController();
-    const query = search.trim();
-
-    if (!query) {
-      async function restoreProducts() {
-        try {
-          setLoading(true);
-          setError(null);
-
-          const data =
-            category === "all"
-              ? await fetchProducts(
-                  LIMIT,
-                  (page - 1) * LIMIT,
-                  controller.signal,
-                )
-              : await fetchProductsByCategory(
-                  category,
-                  LIMIT,
-                  (page - 1) * LIMIT,
-                  controller.signal,
-                );
-
-          setProducts(data.products);
-          setTotal(data.total);
-        } catch (err) {
-          if (err.name !== "CanceledError" && err.name !== "AbortError") {
-            setError(err.message || "Failed to restore products.");
-          }
-        } finally {
-          if (!controller.signal.aborted) {
-            setLoading(false);
-          }
-        }
-      }
-
-      restoreProducts();
-
-      return () => controller.abort();
-    }
-
-    const timeout = setTimeout(async () => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        const data = await searchProducts(
-          query,
-          LIMIT,
-          0,
-          controller.signal,
-        );
-
-        setProducts(data.products);
-        setTotal(data.total);
-      } catch (err) {
-        if (err.name !== "CanceledError" && err.name !== "AbortError") {
-          setError(err.message || "Search failed.");
-        }
-      } finally {
-        if (!controller.signal.aborted) {
-          setLoading(false);
-        }
-      }
-    }, 350);
+    const timeout = setTimeout(loadProducts, query ? 350 : 0);
 
     return () => {
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [search, category, page]);
+  }, [search, category, page, refreshKey]);
 
-     
+  // Handle category changes.
+  function handleCategoryChange(value) {
+    setSearch("");
+
+    updateUrlState({
+      category: value,
+      page: 1,
+    });
+  }
+
+  // Handle pagination.
+  function handlePageChange(nextPage) {
+    updateUrlState({
+      page: nextPage,
+    });
+  }
+
+  // Add a product.
   async function handleAddProduct(product) {
     try {
-      setAdding(true);
-      setMutationError("");
-
       const createdProduct = await createProduct(product);
 
-      setProducts((current) => [createdProduct, ...current]);
-      setTotal((current) => current + 1);
+      setProducts((currentProducts) => [
+        createdProduct,
+        ...currentProducts,
+      ]);
+
+      setTotal((currentTotal) => currentTotal + 1);
     } catch (err) {
-      setMutationError(err.message || "Could not add product.");
-    } finally {
-      setAdding(false);
+      setError(err.message || "Failed to add product.");
     }
   }
 
+  // Delete a product optimistically.
   async function handleDeleteProduct(id) {
     const previousProducts = products;
+    const previousTotal = total;
 
-    setProducts((current) => current.filter((item) => item.id !== id));
-    setTotal((current) => Math.max(0, current - 1));
-    setMutationError("");
+    setProducts((currentProducts) =>
+      currentProducts.filter((product) => product.id !== id),
+    );
+
+    setTotal((currentTotal) => Math.max(0, currentTotal - 1));
 
     try {
       await deleteProduct(id);
     } catch (err) {
       setProducts(previousProducts);
-      setTotal((current) => current + 1);
-      setMutationError(err.message || "Delete failed. Product restored.");
+      setTotal(previousTotal);
+      setError(err.message || "Failed to delete product.");
     }
   }
 
-  function handleCategoryChange(value) {
-    updateUrlState({ category: value, page: 1 });
-    setSearch("");
+  // Retry loading products after an error.
+  function handleRetry() {
+    setRefreshKey((current) => current + 1);
   }
-
-  function handlePageChange(value) {
-    updateUrlState({ page: value });
-    window.scrollTo({ top: 0, behavior: "smooth" });
-  }
-
-  const totalPages = Math.max(1, Math.ceil(total / LIMIT));
 
   return (
-    <main className="min-h-screen bg-stone-50">
+    <main className="min-h-screen bg-stone-100">
       <header className="bg-stone-900 px-6 py-8 text-white">
-        <div className="mx-auto flex max-w-7xl items-center justify-between">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-[0.3em] text-amber-400">
-              The everyday collection
-            </p>
-            <h1 className="mt-2 text-3xl font-bold">NOVA SHOP</h1>
-            <p className="mt-2 text-sm text-stone-300">
-              Discover products worth bringing home.
-            </p>
-          </div>
+        <div className="mx-auto max-w-7xl">
+          <p className="mb-2 text-sm font-semibold uppercase tracking-[0.2em] text-amber-400">
+            Week 9 · React Data Fetching
+          </p>
 
-          <span className="rounded-full border border-stone-600 px-4 py-2 text-sm">
-            {total} products
-          </span>
+          <h1 className="text-3xl font-bold sm:text-4xl">
+            Product Catalogue
+          </h1>
+
+          <p className="mt-2 text-stone-300">
+            Explore products, search, filter, and manage your catalogue.
+          </p>
         </div>
       </header>
 
-      <div className="mx-auto max-w-7xl space-y-10 px-6 py-10">
-        <AddProductForm onAdd={handleAddProduct} adding={adding} />
+      <div className="mx-auto max-w-7xl px-6 py-8">
+        <section className="mb-8 rounded-2xl border border-stone-200 bg-white p-6 shadow-sm">
+          <h2 className="mb-4 text-xl font-bold text-stone-900">
+            Add a Product
+          </h2>
 
-        {mutationError && (
-          <p className="rounded-xl bg-red-50 p-4 text-sm text-red-700">
-            {mutationError}
-          </p>
-        )}
+          <AddProductForm onAdd={handleAddProduct} />
+        </section>
 
-        <section>
-          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+        <section className="mb-8">
+          <div className="mb-5 flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
               <h2 className="text-2xl font-bold text-stone-900">
-                Explore products
+                Browse Products
               </h2>
+
               <p className="mt-1 text-sm text-stone-500">
-                Browse our collection and find something you love.
+                {total} products available
               </p>
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row">
-              <SearchBar value={search} onChange={setSearch} />
+              <SearchBar
+                value={search}
+                onChange={setSearch}
+              />
 
               <CategoryFilter
                 categories={categories}
-                selectedCategory={category}
+                value={category}
                 onChange={handleCategoryChange}
               />
             </div>
           </div>
 
-          {loading ? (
-            <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {Array.from({ length: 8 }).map((_, index) => (
-                <LoadingSkeleton key={index} />
-              ))}
-            </div>
-          ) : error ? (
-            <div className="mt-8">
+          {error && (
+            <div className="mb-6">
               <ErrorMessage
                 message={error}
-                onRetry={() => window.location.reload()}
+                onRetry={handleRetry}
               />
             </div>
+          )}
+
+          {loading ? (
+            <LoadingSkeleton />
           ) : products.length === 0 ? (
-            <p className="mt-10 text-center text-stone-500">
-              No products found.
-            </p>
+            <div className="rounded-2xl border border-stone-200 bg-white px-6 py-16 text-center">
+              <h3 className="text-xl font-semibold text-stone-800">
+                No products found
+              </h3>
+
+              <p className="mt-2 text-stone-500">
+                Try another search term or select a different category.
+              </p>
+            </div>
           ) : (
-            <div className="mt-8 grid gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
               {products.map((product) => (
                 <ProductCard
                   key={product.id}
                   product={product}
-                  onSelect={setSelectedId}
-                  onDelete={handleDeleteProduct}
+                  onSelect={() => setSelectedId(product.id)}
+                  onDelete={() => handleDeleteProduct(product.id)}
                 />
               ))}
             </div>
           )}
 
-          {!loading && !error && !search.trim() && (
-            <div className="mt-10">
+          {!loading && !error && !search.trim() && totalPages > 1 && (
+            <div className="mt-8">
               <Pagination
                 page={page}
                 totalPages={totalPages}
-                onChange={handlePageChange}
+                onPageChange={handlePageChange}
               />
             </div>
           )}
         </section>
       </div>
 
-      <ProductModal
-        productId={selectedId}
-        onClose={() => setSelectedId(null)}
-      />
+      {selectedId !== null && (
+        <ProductModal
+          productId={selectedId}
+          onClose={() => setSelectedId(null)}
+        />
+      )}
     </main>
   );
 }
