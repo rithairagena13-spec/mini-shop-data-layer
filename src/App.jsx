@@ -15,6 +15,7 @@ import useDelayedFlag from "./hooks/useDelayedFlag";
 
 import ProductCard from "./components/ProductCard";
 import ProductGridSkeleton from "./components/ProductGridSkeleton";
+import EmptyState from "./components/EmptyState";
 import ErrorMessage from "./components/ErrorMessage";
 import ProductModal from "./components/ProductModal";
 import AddProductForm from "./components/AddProductForm";
@@ -222,15 +223,7 @@ export default function App() {
           {loading && products.length === 0 ? (
             <ProductGridSkeleton />
           ) : products.length === 0 && !error ? (
-            <div className="rounded-2xl border border-stone-200 bg-white px-6 py-16 text-center">
-              <h3 className="text-xl font-semibold text-stone-800">
-                No products found
-              </h3>
-
-              <p className="mt-2 text-stone-500">
-                Try another search term or select a different category.
-              </p>
-            </div>
+            <EmptyState type="noResults" />
           ) : products.length > 0 ? (
             <div
               className={`transition-opacity duration-300 ${
@@ -239,7 +232,10 @@ export default function App() {
               aria-busy={loading}
             >
               {showRefreshing && (
-                <p className="mb-4 text-sm font-medium text-amber-700" role="status">
+                <p
+                  className="mb-4 text-sm font-medium text-amber-700"
+                  role="status"
+                >
                   Refreshing products...
                 </p>
               )}
@@ -295,6 +291,14 @@ export default function App() {
           >
             <Reviews />
           </ErrorBoundary>
+        </section>
+
+        <section className="mb-8">
+          <EmptyState type="firstUse" />
+        </section>
+
+        <section className="mb-8">
+          <EmptyState type="completed" />
         </section>
       </div>
 
