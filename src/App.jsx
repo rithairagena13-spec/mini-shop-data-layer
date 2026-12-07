@@ -1,5 +1,6 @@
 
 import { useEffect, useRef, useState } from "react";
+import { ErrorBoundary } from "react-error-boundary";
 import {
   createProduct,
   deleteProduct,
@@ -20,6 +21,7 @@ import AddProductForm from "./components/AddProductForm";
 import CategoryFilter from "./components/CategoryFilter";
 import SearchBar from "./components/SearchBar";
 import Pagination from "./components/Pagination";
+import Reviews from "./components/Reviews";
 
 const LIMIT = 12;
 
@@ -40,7 +42,6 @@ export default function App() {
   const showRefreshing = useDelayedFlag(loading, 200);
   const totalPages = Math.ceil(total / LIMIT);
 
-  // Fetch categories and products in parallel.
   useEffect(() => {
     const controller = new AbortController();
     const query = search.trim();
@@ -114,17 +115,11 @@ export default function App() {
 
   function handleCategoryChange(value) {
     setSearch("");
-
-    updateUrlState({
-      category: value,
-      page: 1,
-    });
+    updateUrlState({ category: value, page: 1 });
   }
 
   function handlePageChange(nextPage) {
-    updateUrlState({
-      page: nextPage,
-    });
+    updateUrlState({ page: nextPage });
   }
 
   async function handleAddProduct(product) {
@@ -205,10 +200,7 @@ export default function App() {
             </div>
 
             <div className="flex flex-col gap-3 sm:flex-row">
-              <SearchBar
-                value={search}
-                onChange={setSearch}
-              />
+              <SearchBar value={search} onChange={setSearch} />
 
               <CategoryFilter
                 categories={categories}
@@ -247,10 +239,7 @@ export default function App() {
               aria-busy={loading}
             >
               {showRefreshing && (
-                <p
-                  className="mb-4 text-sm font-medium text-amber-700"
-                  role="status"
-                >
+                <p className="mb-4 text-sm font-medium text-amber-700" role="status">
                   Refreshing products...
                 </p>
               )}
@@ -277,6 +266,35 @@ export default function App() {
               />
             </div>
           )}
+        </section>
+
+        <section className="mb-8">
+          <ErrorBoundary
+            fallbackRender={({ resetErrorBoundary }) => (
+              <div
+                className="rounded-2xl border border-red-200 bg-red-50 p-8 text-center"
+                role="alert"
+              >
+                <h2 className="text-lg font-semibold text-stone-800">
+                  Reviews are temporarily unavailable
+                </h2>
+
+                <p className="mt-2 text-sm text-stone-600">
+                  The Reviews section encountered an unexpected error.
+                </p>
+
+                <button
+                  type="button"
+                  onClick={resetErrorBoundary}
+                  className="mt-5 rounded-xl bg-stone-900 px-5 py-3 text-sm font-semibold text-white hover:bg-stone-700"
+                >
+                  Try again
+                </button>
+              </div>
+            )}
+          >
+            <Reviews />
+          </ErrorBoundary>
         </section>
       </div>
 
