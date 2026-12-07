@@ -1,3 +1,4 @@
+
 import { useEffect, useRef, useState } from "react";
 import {
   createProduct,
@@ -9,9 +10,10 @@ import {
 } from "./api/products";
 
 import useUrlState from "./hooks/useUrlState";
+import useDelayedFlag from "./hooks/useDelayedFlag";
 
 import ProductCard from "./components/ProductCard";
-import LoadingSkeleton from "./components/LoadingSkeleton";
+import ProductGridSkeleton from "./components/ProductGridSkeleton";
 import ErrorMessage from "./components/ErrorMessage";
 import ProductModal from "./components/ProductModal";
 import AddProductForm from "./components/AddProductForm";
@@ -22,11 +24,7 @@ import Pagination from "./components/Pagination";
 const LIMIT = 12;
 
 export default function App() {
-  const {
-    category,
-    page,
-    updateUrlState,
-  } = useUrlState();
+  const { category, page, updateUrlState } = useUrlState();
 
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -39,10 +37,10 @@ export default function App() {
 
   const categoriesLoaded = useRef(false);
 
+  const showRefreshing = useDelayedFlag(loading, 200);
   const totalPages = Math.ceil(total / LIMIT);
 
-  // Load categories and featured products in parallel.
-  // Reuse the loaded categories for later searches and filters.
+  // Fetch categories and products in parallel.
   useEffect(() => {
     const controller = new AbortController();
     const query = search.trim();
@@ -114,7 +112,6 @@ export default function App() {
     };
   }, [search, category, page, refreshKey]);
 
-  // Handle category changes.
   function handleCategoryChange(value) {
     setSearch("");
 
@@ -124,14 +121,12 @@ export default function App() {
     });
   }
 
-  // Handle pagination.
   function handlePageChange(nextPage) {
     updateUrlState({
       page: nextPage,
     });
   }
 
-  // Add a product.
   async function handleAddProduct(product) {
     try {
       const createdProduct = await createProduct(product);
@@ -147,7 +142,6 @@ export default function App() {
     }
   }
 
-  // Delete a product optimistically.
   async function handleDeleteProduct(id) {
     const previousProducts = products;
     const previousTotal = total;
@@ -167,7 +161,6 @@ export default function App() {
     }
   }
 
-  // Retry loading products after an error.
   function handleRetry() {
     setRefreshKey((current) => current + 1);
   }
@@ -234,9 +227,9 @@ export default function App() {
             </div>
           )}
 
-          {loading ? (
-            <LoadingSkeleton />
-          ) : products.length === 0 ? (
+          {loading && products.length === 0 ? (
+            <ProductGridSkeleton />
+          ) : products.length === 0 && !error ? (
             <div className="rounded-2xl border border-stone-200 bg-white px-6 py-16 text-center">
               <h3 className="text-xl font-semibold text-stone-800">
                 No products found
@@ -246,18 +239,34 @@ export default function App() {
                 Try another search term or select a different category.
               </p>
             </div>
-          ) : (
-            <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-              {products.map((product) => (
-                <ProductCard
-                  key={product.id}
-                  product={product}
-                  onSelect={() => setSelectedId(product.id)}
-                  onDelete={() => handleDeleteProduct(product.id)}
-                />
-              ))}
+          ) : products.length > 0 ? (
+            <div
+              className={`transition-opacity duration-300 ${
+                loading ? "pointer-events-none opacity-50" : "opacity-100"
+              }`}
+              aria-busy={loading}
+            >
+              {showRefreshing && (
+                <p
+                  className="mb-4 text-sm font-medium text-amber-700"
+                  role="status"
+                >
+                  Refreshing products...
+                </p>
+              )}
+
+              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+                {products.map((product) => (
+                  <ProductCard
+                    key={product.id}
+                    product={product}
+                    onSelect={() => setSelectedId(product.id)}
+                    onDelete={() => handleDeleteProduct(product.id)}
+                  />
+                ))}
+              </div>
             </div>
-          )}
+          ) : null}
 
           {!loading && !error && !search.trim() && totalPages > 1 && (
             <div className="mt-8">
