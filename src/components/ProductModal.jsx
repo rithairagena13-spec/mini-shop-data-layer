@@ -2,7 +2,7 @@
 import { useEffect, useRef } from "react";
 import { X, Star } from "lucide-react";
 import useProduct from "../hooks/useProduct";
-import LoadingSkeleton from "./LoadingSkeleton";
+import ProductDetailsSkeleton from "./ProductDetailsSkeleton";
 import ErrorMessage from "./ErrorMessage";
 
 export default function ProductModal({ productId, onClose }) {
@@ -44,11 +44,16 @@ export default function ProductModal({ productId, onClose }) {
           <X size={20} />
         </button>
 
-        {loading && <LoadingSkeleton />}
+        {loading && <ProductDetailsSkeleton />}
 
-        {error && <ErrorMessage message={error} onRetry={() => {}} />}
+        {error && (
+          <ErrorMessage
+            message={error}
+            onRetry={() => window.location.reload()}
+          />
+        )}
 
-        {product && !loading && (
+        {product && !loading && !error && (
           <div className="grid gap-8 md:grid-cols-2">
             <div className="flex min-h-64 items-center justify-center rounded-2xl bg-stone-100 p-6">
               <img
