@@ -1,19 +1,96 @@
-# React + Vite
+# Week 9 Day 1 — Product Catalogue
 
-This template provides a minimal setup to get React working in Vite with HMR and some ESLint rules.
+## Overview
 
-Currently, two official plugins are available:
+A React-based product catalogue built to practise fetching and managing API data using Axios, React hooks, and `useEffect`.
 
-- [@vitejs/plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react) uses [Oxc](https://oxc.rs)
-- [@vitejs/plugin-react-swc](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react-swc) uses [SWC](https://swc.rs/)
+The application retrieves products from the DummyJSON API and provides search, category filtering, pagination, product details, and product management features.
 
-## React Compiler
+## Features
 
-The React Compiler is enabled on this template. See [this documentation](https://react.dev/learn/react-compiler) for more information.
+- **Axios Service Layer:** Centralized API requests with request and response interceptors.
+- **Custom Hooks:** Reusable data-fetching logic using `useProducts` and `useProduct`.
+- **Parallel Data Fetching:** Loads categories and featured products using `Promise.all`.
+- **Request Cancellation:** Uses `AbortController` to cancel outdated requests.
+- **Search:** Search products by name.
+- **Category Filtering:** Filter products by category.
+- **URL Synchronization:** Keeps category and pagination state in URL parameters.
+- **Pagination:** Navigate through product pages.
+- **Product Details:** View individual product information in a dialog.
+- **Add Products:** Create products using the DummyJSON API.
+- **Optimistic Deletion:** Remove products immediately and restore them if deletion fails.
+- **Loading and Error States:** Provides feedback during API requests.
 
-Note: This will impact Vite dev & build performances.
-You can also try [the experimental native React Compiler support in plugin-react](https://github.com/vitejs/vite-plugin-react/blob/main/packages/plugin-react/README.md#rust-react-compiler) by using `compiler: true` in the plugin options instead of using the Babel plugin.
+## Technologies Used
 
-## Expanding the ESLint configuration
+- React
+- JavaScript
+- Vite
+- Axios
+- Tailwind CSS
+- Lucide React
+- DummyJSON API
 
-If you are developing a production application, we recommend using TypeScript with type-aware lint rules enabled. Check out the [TS template](https://github.com/vitejs/vite/tree/main/packages/create-vite/template-react-ts) for information on how to integrate TypeScript and [`typescript-eslint`](https://typescript-eslint.io) in your project.
+## Installation and Setup
+
+1. Clone the repository:
+
+   ```bash
+   git clone <your-repository-url>
+   ```
+
+2. Navigate into the project directory:
+
+   ```bash
+   cd week9-shop
+   ```
+
+3. Install dependencies:
+
+   ```bash
+   npm install
+   ```
+
+4. Start the development server:
+
+   ```bash
+   npm run dev
+   ```
+
+5. Open the local URL provided by Vite in your browser.
+
+## Available Scripts
+
+| Command | Description |
+|---|---|
+| `npm run dev` | Starts the development server |
+| `npm run lint` | Runs ESLint |
+| `npm run build` | Builds the application for production |
+| `npm run preview` | Previews the production build |
+
+## API
+
+This project uses the [DummyJSON API](https://dummyjson.com/) for product data.
+
+## Important Note
+
+DummyJSON simulates product creation and deletion. These operations are not permanently saved on the server.
+
+## Learning Outcomes
+
+Through this project, I practised:
+
+- Organizing API logic into a reusable service layer.
+- Fetching data with `useEffect`.
+- Managing loading, error, and data states.
+- Creating reusable custom hooks.
+- Handling asynchronous requests and cancellation.
+- Fetching multiple resources in parallel.
+- Synchronizing application state with URL parameters.
+- Implementing API mutations and optimistic updates.
+
+## Author
+
+**Ritha IRAGENA**
+
+Week 9 — Day 1: Fetching Data in React with useEffect.
