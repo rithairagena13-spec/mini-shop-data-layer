@@ -103,11 +103,48 @@ export default function App() {
     return () => controller.abort();
   }, [category, page]);
 
+  
   useEffect(() => {
     const controller = new AbortController();
     const query = search.trim();
 
-    if (!query) return;
+    if (!query) {
+      async function restoreProducts() {
+        try {
+          setLoading(true);
+          setError(null);
+
+          const data =
+            category === "all"
+              ? await fetchProducts(
+                  LIMIT,
+                  (page - 1) * LIMIT,
+                  controller.signal,
+                )
+              : await fetchProductsByCategory(
+                  category,
+                  LIMIT,
+                  (page - 1) * LIMIT,
+                  controller.signal,
+                );
+
+          setProducts(data.products);
+          setTotal(data.total);
+        } catch (err) {
+          if (err.name !== "CanceledError" && err.name !== "AbortError") {
+            setError(err.message || "Failed to restore products.");
+          }
+        } finally {
+          if (!controller.signal.aborted) {
+            setLoading(false);
+          }
+        }
+      }
+
+      restoreProducts();
+
+      return () => controller.abort();
+    }
 
     const timeout = setTimeout(async () => {
       try {
@@ -138,8 +175,9 @@ export default function App() {
       clearTimeout(timeout);
       controller.abort();
     };
-  }, [search]);
+  }, [search, category, page]);
 
+     
   async function handleAddProduct(product) {
     try {
       setAdding(true);
